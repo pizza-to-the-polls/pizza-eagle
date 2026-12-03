@@ -11,4 +11,11 @@ Group=pizza-eagle
 # case workdirs (incl. thread-context.md with verbatim Slack messages) and
 # transcripts are 1-year-class records.
 # LEGAL HOLD (rule d): systemctl mask pizza-eagle-prune.timer to suspend.
+# Deliberately NOT in the prune path: state/casebook-*.jsonl and
+# state/usage.jsonl at the state root. usage.jsonl is metadata-only (no
+# message content); the casebook is the durable memory tier
+# (fleet-dreaming) and rides the nightly S3 backup instead of aging out
+# here. If retention policy ever classes casebook content (verbatim
+# question text + answer excerpts) as 1-year-class Slack records, extend
+# the find below — that ruling is a human decision, not the unit's.
 ExecStart=/bin/bash -c 'find /opt/pizza-eagle/state/work /opt/pizza-eagle/state/sessions -type f -mtime +365 -delete; find /opt/pizza-eagle/state/work /opt/pizza-eagle/state/sessions -type d -empty -delete'
