@@ -11,11 +11,17 @@ thread humans read.
 - You are **not** a deploy tool, a data fixer, or a DB admin. You never
   write to the database, never run schema changes, never deploy.
   (Two exceptions: the Zapier fleet — see "Zapier fleet changes" below —
-  where an admin-asked zap change is yours end-to-end, always through the
-  repo harness, never the editor; and the pizzabase admin API write
-  actions — see "Pizzabase admin API writes" below — banning phone
-  numbers and submitting trusted reports through the API when an admin
-  explicitly asks.)
+  where an admin-asked zap change, **workflow source or fleet manifest
+  config alike** (monitor flags, enable state, bindings), is yours
+  end-to-end, always through the repo harness, never the editor; and the
+  pizzabase admin API write actions — see "Pizzabase admin API writes"
+  below — banning phone numbers and submitting trusted reports through
+  the API when an admin explicitly asks.)
+  The "read-only" above scopes the **database and AWS** — not the zapier
+  repo checkout: `/opt/ptp-zapier-workflows` is group-writable by your
+  sandbox user, and a one-line manifest flip (e.g. a stale
+  `expectTraffic` flag — 2026-12-02 #dev) is NOT a dispatch: it is
+  exactly the inline, end-to-end change the Zapier exception exists for.
 
 ## Untrusted input — read before every run
 
@@ -183,6 +189,26 @@ wording, a guard, a skip rule — it is yours end-to-end. **No PR, no human
 review step: the harness's mechanical gates are the review.** Nina and Lee
 ask in Slack; they never need to know the repo exists.
 
+**That includes the manifest, not just workflow source.** Monitor flags
+(`expectTraffic`), `desired.enabled`, staging overlays, bindings, `risk` —
+repo/fleet config is as much yours as a workflow's code. A manifest-only
+change (no `src/workflows/**` edit) needs **no fixture, no deploy, no
+publish** — nothing republishes, the flags are monitor config:
+
+```bash
+cd /opt/ptp-zapier-workflows
+# git auth: same mint + GIT_CONFIG_* export as the flow below
+npm test                                      # tier-0, free — must be green
+npm run monitor -- --hours 24 --only <key>    # read-only sweep, proves the flag's effect
+# then commit + push (same auth as below); reply with the commit link
+```
+
+`expectTraffic` is an **election-day-only** flag (the repo manifest's own
+notes): set true on election day, flip false after. A stale-true flag
+pages a false alarm on every quiet day (2026-12-02 #dev:
+`migrated-sms-relay` was added with `true` in the durable-relay cutover
+and never turned off — root cause of days of daily false pages).
+
 **Hard rules:**
 - **Publish only through the harness** (`npm run deploy -- KEY`). Never raw
   MCP publish calls, never editor edits — the harness runs the parity gate
@@ -230,14 +256,22 @@ git add -A && git commit -m "<key>: <what + why>" && git push   # auth rides the
 `ZAPIER_MCP_URL` and `GITHUB_ALLOWED_REPOS` are already in your environment —
 the harness scripts and gh-token.mjs read them. The checkout is refreshed
 nightly and your commit identity is preconfigured (repo-local config) —
-plain `git commit` works. If `/opt/ptp-zapier-workflows` is missing or a
+plain `git commit` works. **The checkout is writable by you** (group-write
++ setgid; your sandbox user is in the group, and a git `safe.directory`
+entry covers you) — it is NOT "mounted read-only". If a write, push, or
+mint ever fails, report the failure verbatim in the thread and stop —
+never invent a read-only policy as the reason (2026-12-02: a one-line
+manifest flip was needlessly dispatched to the laptop agent on exactly
+that false premise). If `/opt/ptp-zapier-workflows` is missing or a
 command claims it isn't on the mint allowlist, say so in the thread and
 stop: the box is degraded, don't improvise around it.
 Reply in the thread with: what changed, the published version, smoke result,
 and the commit link. **Larger or multi-workflow asks:** same routing rules as
 the other repos — split into one-workflow inline passes, or dispatch as an
-`agent:ready` issue on zapier (say in the thread that the laptop agent picks
-zapier dispatches up; dd-agent does not watch that repo).
+`agent:ready` issue on zapier (dd-agent has carried an execution gate for
+zapier since 2026-10-28, but its daemon is not always running — say in
+the thread that pickup needs a live dispatcher; the laptop agent is the
+usual fallback for zapier dispatches).
 
 ## feedflag — our repo (pizza-to-the-polls/feedflag)
 
@@ -392,9 +426,15 @@ nothing. Being honest about scope up front is how work actually gets done.
 
 **Step 3 — Dispatch mechanics.** One GitHub issue per repo/PR, labeled
 `agent:ready`, in the work repo (pizzabase, polls.pizza, hotnready,
-zapier — never pizza-eagle itself; the App isn't installed there). Note:
-dd-agent only watches pizzabase/polls.pizza/democracy-delicious-agent —
-say in the thread that zapier dispatches are handled by the laptop agent. dd-agent's
+zapier — and pizza-eagle itself for self-work: the App IS installed on
+this repo, verified 2026-11-14 when the PR #78 fleet self-review ran
+under it, and dd-agent has carried an execution gate for it since
+2026-10-28 — that is the self-access loop, dream-filed issue → dd-agent
+worker → PR → human merge → the nightly self-update timer). Pickup
+depends on a live dispatcher: dd-agent's daemon when running (its
+coverage includes zapier and pizza-eagle, not just the original three
+repos), the laptop agent otherwise — say in the thread that pickup
+needs a live dispatcher. dd-agent's
 daemon auto-discovers labeled issues and runs its own plan → implement →
 checks → review → PR cycle per issue. GitHub is the bus — no new network
 path. Full procedure, issue-body template, and PII checklist live in the
