@@ -35,6 +35,12 @@ export interface Config {
   piAgentDir: string;
   /** Per-run model override (--model <provider/id pattern>); unset = settings.json default */
   piModel?: string;
+  /**
+   * Vision flip (issue #34 follow-up): the model for mentions carrying
+   * image files — the default is text-only and drops image attachments.
+   * Unset = image mentions stay on piModel/default.
+   */
+  piVisionModel?: string;
   /** root for thread map, per-thread workdirs, pi session files */
   stateDir: string;
   /** operator context (AGENTS.md) copied into each workdir */
@@ -132,6 +138,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     invUser: e.INV_USER ?? "pizza-eagle-inv",
     piAgentDir: e.PI_AGENT_DIR ?? join(homedir(), ".pi", "agent"),
     piModel: e.PI_MODEL || undefined,
+    // Vision flip (issue #34 follow-up): a mention carrying IMAGE files runs
+    // on this model instead — the default is text-only and pi silently
+    // drops image attachments otherwise. Unset = image mentions stay on
+    // PI_MODEL/default. Must be image-capable in the agent-dir catalog
+    // (RUNBOOK "Model catalog").
+    piVisionModel: e.PI_MODEL_VISION || undefined,
     stateDir: e.BOT_STATE_DIR ?? "./state",
     // repo-relative default: agent/ inside this repo (works from repo root
     // locally and from WorkingDirectory=/opt/pizza-eagle on the box)

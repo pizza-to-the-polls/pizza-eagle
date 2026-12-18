@@ -245,6 +245,20 @@ async function main(): Promise<void> {
   ): Promise<void> {
     if (shuttingDown) return;
     const runStarted = Date.now();
+    // Vision flip (issue #34 follow-up): a mention carrying IMAGE files runs
+    // on PI_MODEL_VISION when configured — the default model is text-only
+    // and pi silently drops image attachments. Falls back to PI_MODEL/
+    // default when unset, and for every text-only mention. Computed here so
+    // BOTH the run and both ledger writes (ok + failure paths below) record
+    // the model actually used.
+    const hasImageFiles = Boolean(
+      event.files?.some(
+        (f) =>
+          (f.mimetype ?? "").startsWith("image/") ||
+          ["png", "jpg", "jpeg", "gif", "webp", "bmp"].includes(f.filetype ?? ""),
+      ),
+    );
+    const runModel = hasImageFiles ? (cfg.piVisionModel ?? cfg.piModel) : cfg.piModel;
     // :pizza-eagle-working: on the thread parent while we're working; removed when done
     // (success or failure) — a visible "in progress" marker next to the
     // message itself, independent of the status reply below.
@@ -317,6 +331,9 @@ async function main(): Promise<void> {
           // Slack-authenticated gate — lands in request-auth.json in the
           // case workdir, which the operator prompt + helper scripts trust.
           writeAllowed: WRITE_GATE.includes(event.user),
+          // Vision flip: the run's actual model — PI_MODEL_VISION for image
+          // mentions, PI_MODEL/default otherwise.
+          model: runModel,
         },
         {
           shouldRetry: () => !shuttingDown,
@@ -348,7 +365,7 @@ async function main(): Promise<void> {
         case: record.sessionId.slice(0, 8),
         durationMs,
         outcome: "ok",
-        model: cfg.piModel,
+        model: runModel,
       });
       // Casebook (fleet-dreaming phase 1): the content-bearing memory —
       // question + verdict excerpt per completed case. usage.jsonl above
@@ -366,7 +383,7 @@ async function main(): Promise<void> {
         answer,
         outcome: "ok",
         durationMs,
-        model: cfg.piModel,
+        model: runModel,
       });
       if (statusTs) {
         await editStatus(slack, event.channel, statusTs, ":white_check_mark: Investigation finished.");
@@ -389,7 +406,7 @@ async function main(): Promise<void> {
         case: record.sessionId.slice(0, 8),
         durationMs: inv?.durationMs,
         outcome: inv?.outcome ?? "error",
-        model: cfg.piModel,
+        model: runModel,
         errorTail: inv?.stderr?.length ? inv.stderr.slice(-200) : undefined,
       });
       // Casebook failure half: failures are pattern food too — recurring
@@ -407,7 +424,7 @@ async function main(): Promise<void> {
         errorTail: inv?.stderr?.length ? inv.stderr.slice(-200) : undefined,
         outcome: inv?.outcome ?? "error",
         durationMs: inv?.durationMs,
-        model: cfg.piModel,
+        model: runModel,
       });
       const detail =
         e instanceof InvestigationError

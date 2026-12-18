@@ -462,6 +462,21 @@ test("wrapperEnv: PI_MODEL forwarded from cfg.piModel, absent when unset (issue 
   assert.equal(withoutModel.PI_MODEL, undefined, "no PI_MODEL key when cfg.piModel is unset");
 });
 
+test("wrapperEnv: per-run model (vision flip) wins over cfg.piModel, falls back when absent (issue #34)", () => {
+  const flipped = wrapperEnv(
+    { ...cfg, piModel: "or-pizza/z-ai/glm-5.3" },
+    {},
+    "or-pizza/z-ai/glm-5v-turbo",
+  );
+  assert.equal(flipped.PI_MODEL, "or-pizza/z-ai/glm-5v-turbo", "per-run model wins over cfg.piModel");
+
+  const fallback = wrapperEnv({ ...cfg, piModel: "or-pizza/z-ai/glm-5.3" }, {}, undefined);
+  assert.equal(fallback.PI_MODEL, "or-pizza/z-ai/glm-5.3", "absent per-run model falls back to cfg.piModel");
+
+  const neither = wrapperEnv(cfg, {}, undefined);
+  assert.equal(neither.PI_MODEL, undefined, "no models set → no PI_MODEL key");
+});
+
 test("wrapperEnv: empty-string allowlist values are dropped, not forwarded as blanks", () => {
   const out = wrapperEnv(cfg, { PATH: "/bin", OPENROUTER_KEY_PIZZA: "", OPENROUTER_KEY_EAGLE: "" });
   assert.equal(out.OPENROUTER_KEY_PIZZA, undefined, "blank value not forwarded");
