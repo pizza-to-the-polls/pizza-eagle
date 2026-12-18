@@ -320,6 +320,24 @@ export async function runInvestigation(
 /** Default pause between attempt 1's failure and the auto-retry. */
 export const RETRY_BACKOFF_MS = 2_000;
 
+/**
+ * The model for one run (vision flip, issue #34 follow-up).
+ *
+ * A run flips to piVisionModel when the mention carries image files — or
+ * when ANY earlier run in the thread did (sticky): pi encodes vision-run
+ * images into the session history that follow-ups RESUME, and only a
+ * vision model replays historical image blocks. Falls back to piModel
+ * (which itself may be unset → pi's settings.json default).
+ */
+export function resolveRunModel(
+  cfg: Pick<Config, "piModel" | "piVisionModel">,
+  vision: { hasImageFiles: boolean; threadVision?: boolean },
+): string | undefined {
+  return vision.hasImageFiles || vision.threadVision
+    ? (cfg.piVisionModel ?? cfg.piModel)
+    : cfg.piModel;
+}
+
 export interface RetryOptions {
   /**
    * Called between the first failure and the retry — the listener updates
