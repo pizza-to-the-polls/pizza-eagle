@@ -7,8 +7,9 @@ description: Dispatch coding asks that are too large for an inline attempt (over
 
 GitHub is the bus between pizza-eagle and dd-agent: dispatching means
 creating one GitHub issue per repo/PR, labeled `agent:ready`, in the work
-repo dd-agent is pointed at (pizzabase, polls.pizza, hotnready — **not**
-pizza-eagle itself; the App is not installed there). dd-agent's daemon
+repo dd-agent is pointed at (pizzabase, polls.pizza, hotnready — and
+pizza-eagle for self-work: the App has been installed there since
+2026-12-18). dd-agent's daemon
 auto-discovers labeled issues and runs its own plan → implement → checks →
 review → PR cycle per issue.
 
