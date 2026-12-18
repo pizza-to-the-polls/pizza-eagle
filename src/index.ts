@@ -255,7 +255,7 @@ async function main(): Promise<void> {
       event.files?.some(
         (f) =>
           (f.mimetype ?? "").startsWith("image/") ||
-          ["png", "jpg", "jpeg", "gif", "webp", "bmp"].includes(f.filetype ?? ""),
+          ["png", "jpg", "jpeg", "heic", "gif", "webp", "bmp"].includes(f.filetype ?? ""),
       ),
     );
     const runModel = hasImageFiles ? (cfg.piVisionModel ?? cfg.piModel) : cfg.piModel;
