@@ -33,6 +33,13 @@ export interface ThreadRecord {
   lastRequesterName?: string;
   /** True while an investigation for this thread is running. */
   inFlight?: boolean;
+  /**
+   * Vision flip is STICKY: set once any run in this thread carried image
+   * files. pi encodes vision-run images into the session history, and
+   * follow-ups RESUME that session — only a vision model replays the
+   * historical image blocks — so every later run in the thread flips too.
+   */
+  visionThread?: boolean;
 }
 
 /**

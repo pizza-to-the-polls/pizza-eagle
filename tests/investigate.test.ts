@@ -22,6 +22,7 @@ import {
   ensureCaseWorkdirPerms,
   oneLinerCause,
   runInvestigation,
+  resolveRunModel,
   runWithRetry,
   validateRunInputs,
   wrapperEnv,
@@ -901,5 +902,39 @@ test("runInvestigation: missing wrapper fails fast instead of hanging", async ()
         workdir: tmp,
       }),
     InvestigationError,
+  );
+});
+
+test("resolveRunModel: vision flip is sticky per thread (issue #34)", () => {
+  const c = { piModel: "or-pizza/z-ai/glm-5.3", piVisionModel: "or-pizza/z-ai/glm-5v-turbo" };
+  assert.equal(
+    resolveRunModel(c, { hasImageFiles: true }),
+    "or-pizza/z-ai/glm-5v-turbo",
+    "image mention flips to the vision model",
+  );
+  assert.equal(
+    resolveRunModel(c, { hasImageFiles: false, threadVision: true }),
+    "or-pizza/z-ai/glm-5v-turbo",
+    "follow-up in an image thread stays on the vision model (session history replay)",
+  );
+  assert.equal(
+    resolveRunModel(c, { hasImageFiles: false }),
+    "or-pizza/z-ai/glm-5.3",
+    "text-only thread keeps the default model",
+  );
+  assert.equal(
+    resolveRunModel({ piVisionModel: "or-pizza/z-ai/glm-5v-turbo" }, { hasImageFiles: true }),
+    "or-pizza/z-ai/glm-5v-turbo",
+    "vision set but no PI_MODEL → vision model",
+  );
+  assert.equal(
+    resolveRunModel({ piVisionModel: "or-pizza/z-ai/glm-5v-turbo" }, {}),
+    undefined,
+    "nothing set → settings.json default",
+  );
+  assert.equal(
+    resolveRunModel({ piModel: "or-pizza/z-ai/glm-5.3" }, { hasImageFiles: true, threadVision: true }),
+    "or-pizza/z-ai/glm-5.3",
+    "no vision model configured → PI_MODEL fallback even for image threads",
   );
 });

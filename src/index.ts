@@ -29,7 +29,7 @@ import type { Config } from "./config.js";
 import { ThreadStore, needsRestartRequeue, workdirFor, type ThreadRecord } from "./store.js";
 import Bugsnag from "@bugsnag/js";
 import { editStatus, fetchThreadContext, postFindings, postStatus, react, resolveUserName, stripMention, threadContextDoc, threadDeeplink } from "./slack.js";
-import { InvestigationError, oneLinerCause, runWithRetry, activeInvestigations } from "./investigate.js";
+import { InvestigationError, oneLinerCause, resolveRunModel, runWithRetry, activeInvestigations } from "./investigate.js";
 import { downloadAttachments, type SlackFile } from "./attachments.js";
 import { RunQueue, QueueFullError } from "./queue.js";
 
@@ -247,10 +247,12 @@ async function main(): Promise<void> {
     const runStarted = Date.now();
     // Vision flip (issue #34 follow-up): a mention carrying IMAGE files runs
     // on PI_MODEL_VISION when configured — the default model is text-only
-    // and pi silently drops image attachments. Falls back to PI_MODEL/
-    // default when unset, and for every text-only mention. Computed here so
-    // BOTH the run and both ledger writes (ok + failure paths below) record
-    // the model actually used.
+    // and pi silently drops image attachments. STICKY per thread: pi
+    // encodes vision-run images into the session history, and follow-ups
+    // RESUME that session — only a vision model replays the historical
+    // image blocks, so once a thread has carried an image, every run in it
+    // flips. Computed here so BOTH the run and both ledger writes (ok +
+    // failure paths below) record the model actually used.
     const hasImageFiles = Boolean(
       event.files?.some(
         (f) =>
@@ -258,7 +260,14 @@ async function main(): Promise<void> {
           ["png", "jpg", "jpeg", "heic", "gif", "webp", "bmp"].includes(f.filetype ?? ""),
       ),
     );
-    const runModel = hasImageFiles ? (cfg.piVisionModel ?? cfg.piModel) : cfg.piModel;
+    if (hasImageFiles && !record.visionThread) {
+      record.visionThread = true;
+      store.put(threadTs, record);
+    }
+    const runModel = resolveRunModel(cfg, {
+      hasImageFiles,
+      threadVision: record.visionThread,
+    });
     // :pizza-eagle-working: on the thread parent while we're working; removed when done
     // (success or failure) — a visible "in progress" marker next to the
     // message itself, independent of the status reply below.
