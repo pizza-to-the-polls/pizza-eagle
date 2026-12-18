@@ -133,6 +133,7 @@ const WRAPPER_ENV_ALLOWLIST = [
 export function wrapperEnv(
   cfg: Config,
   env: NodeJS.ProcessEnv = process.env,
+  model?: string,
 ): NodeJS.ProcessEnv {
   const out: Record<string, string> = {};
   for (const k of WRAPPER_ENV_ALLOWLIST) {
@@ -148,7 +149,9 @@ export function wrapperEnv(
   // Per-run model override (issue #34): forwarded only when set, so an
   // unset knob leaves pi's settings.json default untouched. The value
   // rides in as PI_MODEL; the wrapper turns it into pi's `--model` flag.
-  if (cfg.piModel) out.PI_MODEL = cfg.piModel;
+  // `model` (the per-run vision flip) wins over cfg.piModel (listener-wide).
+  const piModel = model ?? cfg.piModel;
+  if (piModel) out.PI_MODEL = piModel;
   return out;
 }
 
@@ -199,6 +202,8 @@ export async function runInvestigation(
     requester?: string;
     requesterName?: string;
     writeAllowed?: boolean;
+    /** Per-run model override (the vision flip): wins over cfg.piModel. */
+    model?: string;
   },
 ): Promise<InvestigationResult> {
   validateRunInputs(opts);
@@ -253,7 +258,7 @@ export async function runInvestigation(
   // gets a THREE-argument argv and an allowlisted env — nothing else.
   const child = spawn(cfg.invWrapper, [workdir, opts.sessionId, opts.question], {
     cwd: workdir,
-    env: wrapperEnv(cfg),
+    env: wrapperEnv(cfg, process.env, opts.model),
     stdio: ["ignore", "pipe", "pipe"],
   });
 
@@ -359,6 +364,8 @@ export async function runWithRetry(
     requester?: string;
     requesterName?: string;
     writeAllowed?: boolean;
+    /** Per-run model override (the vision flip): wins over cfg.piModel. */
+    model?: string;
   },
   retry?: RetryOptions,
 ): Promise<InvestigationResult> {

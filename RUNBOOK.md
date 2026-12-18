@@ -65,6 +65,18 @@ ssh ptp-ops "grep -B2 -A8 'glm-5v-turbo' ~pizza-eagle/.pi/agent/models.json"
 `PI_MODEL` (listener env) selects a model per run via pi `--model` and must
 match an entry in that catalog — it only overrides, never adds models.
 
+`PI_MODEL_VISION` (listener env, see `.env.example`) is the per-run vision
+flip for mentions carrying image attachments: the listener sets it as the
+run's model only when the Slack event carries image files, so the default
+model stays untouched for everything else. Unset = image mentions run on
+`PI_MODEL`/default and pi silently drops the attached images.
+
+REGRESSION CHECK 2026-12-17: an investigation observed the box catalog with
+glm-5v-turbo, both qwen3-vl variants, qwen3-vl-32b-instruct and
+baidu/ernie-4.5-vl-424b-a47b back at `input: ["text"]` — the hand-fix had
+been lost (re-provision?). Re-apply the 2026-10-29 fix above after the next
+box rebuild, and verify with the same grep.
+
 ## How to restart it
 
 ```bash

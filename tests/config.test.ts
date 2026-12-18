@@ -110,3 +110,17 @@ test("loadConfig: PI_MODEL maps to piModel; unset or blank keeps the settings.js
   const unset = loadConfig(validEnv);
   assert.equal(unset.piModel, undefined, "no PI_MODEL key when unset");
 });
+
+test("loadConfig: PI_MODEL_VISION maps to piVisionModel; unset or blank stays undefined (vision flip)", () => {
+  const withVision = loadConfig({
+    ...validEnv,
+    PI_MODEL_VISION: "or-pizza/z-ai/glm-5v-turbo",
+  } as NodeJS.ProcessEnv);
+  assert.equal(withVision.piVisionModel, "or-pizza/z-ai/glm-5v-turbo");
+
+  const blank = loadConfig({ ...validEnv, PI_MODEL_VISION: "" } as NodeJS.ProcessEnv);
+  assert.equal(blank.piVisionModel, undefined, "blank PI_MODEL_VISION is undefined");
+
+  const unset = loadConfig(validEnv);
+  assert.equal(unset.piVisionModel, undefined, "no PI_MODEL_VISION key when unset");
+});
